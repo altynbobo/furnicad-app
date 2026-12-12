@@ -32,7 +32,8 @@ jobs:
           cache: true
 
       - name: Настроить CMake
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        # генератор не указываем: CMake сам берёт установленную Visual Studio (2022 или новее)
+        run: cmake -S . -B build -A x64
 
       - name: Собрать
         run: cmake --build build --config Release --parallel
