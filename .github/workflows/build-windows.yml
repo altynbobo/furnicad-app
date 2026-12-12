@@ -1,0 +1,67 @@
+# Сборка FurniCAD для Windows на серверах GitHub.
+# Запускается при каждой загрузке кода (push) и вручную (Actions → Build Windows → Run workflow).
+# Результат: Actions → последний запуск → Artifacts → FurniCAD-windows (zip с FurniCAD.exe и DLL).
+# Если создать тег вида v0.3.0, архив дополнительно прикрепится к Releases.
+
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v4
+
+      - name: Установить Qt 6.8 (MSVC 2022 64-bit)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Настроить CMake
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Собрать
+        run: cmake --build build --config Release --parallel
+
+      - name: Тесты ядра
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Собрать папку программы (windeployqt)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/Release/FurniCAD.exe dist/
+          windeployqt --release --no-translations --compiler-runtime dist/FurniCAD.exe
+          Copy-Item README.md dist/
+
+      - name: Выложить артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: FurniCAD-windows
+          path: dist/
+          retention-days: 30
+
+      - name: Архив для релиза
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path dist/* -DestinationPath FurniCAD-windows.zip
+
+      - name: Опубликовать релиз
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: FurniCAD-windows.zip

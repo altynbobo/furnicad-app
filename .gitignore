@@ -1,0 +1,12 @@
+# Папки сборки
+build/
+build-*/
+dist/
+out/
+CMakeLists.txt.user*
+*.autosave
+
+# IDE
+.vs/
+.vscode/
+.idea/
